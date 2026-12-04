@@ -1,0 +1,19 @@
+# Web 服务
+fastapi==0.140.7
+uvicorn==0.51.0
+pydantic==2.13.4
+
+# 数据库与缓存
+PyMySQL==1.2.0
+redis==8.1.0
+psycopg-pool==3.3.1
+python-dotenv==1.2.2
+
+# Agent 与模型
+langchain==1.0.0
+langchain-openai==1.0.0
+langgraph==1.0.10
+
+# 向量库与图表
+chromadb==1.5.9
+pyecharts==2.1.0
