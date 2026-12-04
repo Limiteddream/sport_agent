@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小r·运动健康助手</title>
+    <style>
+        /* ===== 设计 Token ===== */
+        :root {
+            --bg-deep: #0b1120;        /* 深空蓝黑 */
+            --bg-surface: #111a2e;     /* 卡片深蓝 */
+            --bg-elevated: #182338;    /* 悬浮深蓝 */
+            --accent-cyan: #38bdf8;    /* 电光青（主色） */
+            --accent-mint: #2dd4bf;    /* 薄荷绿（辅色） */
+            --accent-orange: #fb923c;  /* 活力橙（能量点缀） */
+            --text-primary: #e2e8f0;
+            --text-muted: #64748b;
+            --border: #1e2a44;
+            --font-body: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+            --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            height: 100vh;
+            overflow: hidden;
+            background: var(--bg-deep);
+            font-family: var(--font-body);
+            color: var(--text-primary);
+            position: relative;
+        }
+
+        /* 背景氛围光晕（缓慢呼吸） */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -20%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80vw;
+            height: 50vh;
+            background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.12), transparent 65%);
+            pointer-events: none;
+            animation: ambient-breathe 8s ease-in-out infinite;
+        }
+        @keyframes ambient-breathe {
+            0%, 100% { opacity: 0.7; transform: translateX(-50%) scale(1); }
+            50% { opacity: 1; transform: translateX(-50%) scale(1.08); }
+        }
+
+        #app {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ===== 顶部导航（毛玻璃 + 脉搏线）===== */
+        .chat-header {
+            height: 68px;
+            background: rgba(17, 26, 46, 0.75);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            padding: 0 22px;
+            gap: 14px;
+            flex-shrink: 0;
+        }
+        .logo {
+            position: relative;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-mint));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #06283a;
+            font-weight: 700;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+        /* 心跳光环 */
+        .logo::after {
+            content: '';
+            position: absolute;
+            inset: -5px;
+            border-radius: 50%;
+            border: 2px solid var(--accent-cyan);
+            animation: heartbeat 2.2s ease-out infinite;
+        }
+        @keyframes heartbeat {
+            0% { transform: scale(0.9); opacity: 0.9; }
+            70% { transform: scale(1.5); opacity: 0; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+        .title-group {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.2;
+        }
+        .system-name {
+            font-size: 17px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .system-name .accent {
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-mint));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .system-tip {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            letter-spacing: 0.5px;
+        }
+        /* 签名元素：实时心率脉搏线 */
+        .pulse-wrap {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            font-size: 11px;
+            letter-spacing: 1px;
+        }
+        .pulse-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent-mint);
+            box-shadow: 0 0 8px var(--accent-mint);
+            animation: dot-blink 1.4s ease-in-out infinite;
+        }
+        @keyframes dot-blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.25; }
+        }
+        .pulse-svg {
+            width: 120px;
+            height: 30px;
+            overflow: visible;
+        }
+        .pulse-svg path {
+            stroke: url(#pulseGrad);
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-dasharray: 200;
+            stroke-dashoffset: 200;
+            animation: pulse-flow 3s linear infinite;
+        }
+        @keyframes pulse-flow {
+            0% { stroke-dashoffset: 200; }
+            100% { stroke-dashoffset: -200; }
+        }
+
+        /* ===== 消息区 ===== */
+        .chat-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .message-wrap {
+            flex: 1;
+            padding: 24px 40px;
+            overflow-y: auto;
+            /* 淡淡的点阵网格，营造数据面板感 */
+            background-image:
+                radial-gradient(circle, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        .message-item {
+            display: flex;
+            margin-bottom: 22px;
+            gap: 12px;
+            animation: msg-in 0.35s ease both;
+        }
+        @keyframes msg-in {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .message-user {
+            flex-direction: row-reverse;
+        }
+        .message-ai {
+            flex-direction: row;
+        }
+        .avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            font-weight: 600;
+            color: #fff;
+        }
+        .avatar-user {
+            background: linear-gradient(135deg, #475569, #64748b);
+        }
+        .avatar-ai {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-mint));
+            color: #06283a;
+        }
+        .bubble-box {
+            max-width: 68%;
+        }
+        .bubble {
+            padding: 12px 16px;
+            border-radius: 14px;
+            line-height: 1.7;
+            font-size: 15px;
+            word-break: break-word;
+        }
+        .bubble-user {
+            background: linear-gradient(135deg, #0ea5e9, #06b6d4);
+            color: #fff;
+            border-top-right-radius: 4px;
+            box-shadow: 0 4px 16px rgba(14, 165, 233, 0.25);
+        }
+        .bubble-ai {
+            background: var(--bg-surface);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            border-top-left-radius: 4px;
+        }
+        /* AI 消息里的 markdown 元素样式（暗色适配） */
+        .bubble-ai b { color: var(--accent-mint); font-weight: 600; }
+        .bubble-ai code {
+            background: rgba(56, 189, 248, 0.12);
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: var(--accent-cyan);
+            font-family: var(--font-mono);
+            font-size: 0.9em;
+        }
+        .bubble-ai a { color: var(--accent-cyan); text-decoration: none; border-bottom: 1px solid rgba(56,189,248,0.4); }
+        .bubble-ai h1, .bubble-ai h2, .bubble-ai h3 { margin: 8px 0 6px; color: #fff; }
+        .bubble-ai h1 { font-size: 1.25em; } .bubble-ai h2 { font-size: 1.15em; } .bubble-ai h3 { font-size: 1.05em; }
+        .bubble-ai table {
+            border-collapse: collapse;
+            margin: 8px 0;
+            width: 100%;
+            font-size: 0.92em;
+        }
+        .bubble-ai th, .bubble-ai td {
+            border: 1px solid var(--border);
+            padding: 6px 10px;
+            text-align: left;
+        }
+        .bubble-ai th {
+            background: var(--bg-elevated);
+            color: var(--accent-mint);
+            font-weight: 600;
+        }
+        .bubble-ai iframe {
+            width: 100%;
+            height: 420px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin: 8px 0;
+            background: #fff;
+        }
+        /* 打字光标 */
+        .typing-cursor {
+            display: inline-block;
+            width: 8px;
+            height: 16px;
+            margin-left: 2px;
+            vertical-align: -2px;
+            background: var(--accent-mint);
+            border-radius: 1px;
+            animation: cursor-blink 1s step-end infinite;
+        }
+        @keyframes cursor-blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* ===== 底部输入区 ===== */
+        .input-footer {
+            padding: 16px 40px 20px;
+            background: rgba(17, 26, 46, 0.75);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .input-box {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+        #user-input {
+            flex: 1;
+            min-height: 48px;
+            max-height: 160px;
+            padding: 13px 16px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            font-size: 15px;
+            color: var(--text-primary);
+            font-family: var(--font-body);
+            resize: none;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        #user-input::placeholder { color: var(--text-muted); }
+        #user-input:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+        }
+        .send-btn {
+            width: 92px;
+            height: 48px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-mint));
+            color: #06283a;
+            border: none;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            letter-spacing: 1px;
+            transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+        }
+        .send-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(56, 189, 248, 0.35);
+        }
+        .send-btn:active { transform: translateY(0); }
+        .send-btn:disabled {
+            background: var(--bg-elevated);
+            color: var(--text-muted);
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: #26324d; border-radius: 3px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+
+        /* 尊重系统"减少动态效果"设置 */
+        @media (prefers-reduced-motion: reduce) {
+            * { animation: none !important; transition: none !important; }
+        }
+        /* 移动端适配 */
+        @media (max-width: 640px) {
+            .message-wrap { padding: 16px; }
+            .input-footer { padding: 12px 16px; }
+            .bubble-box { max-width: 82%; }
+            .pulse-svg { width: 70px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- 顶部导航 -->
+        <div class="chat-header">
+            <div class="logo">r</div>
+            <div class="title-group">
+                <div class="system-name">小r<span class="accent">·</span>运动健康助手</div>
+                <div class="system-tip">PERSONAL FITNESS COMPANION</div>
+            </div>
+            <div class="pulse-wrap">
+                <span class="pulse-dot"></span>
+                <span>LIVE</span>
+                <svg class="pulse-svg" viewBox="0 0 200 40" preserveAspectRatio="none">
+                    <defs>
+                        <linearGradient id="pulseGrad" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0" stop-color="#38bdf8"/>
+                            <stop offset="1" stop-color="#2dd4bf"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M0,20 L30,20 L44,20 L51,8 L59,32 L67,12 L75,28 L83,20 L118,20 L132,20 L139,10 L147,30 L155,14 L163,26 L171,20 L200,20"/>
+                </svg>
+            </div>
+        </div>
+
+        <!-- 聊天区 -->
+        <div class="chat-content">
+            <div class="message-wrap" id="msg-wrap"></div>
+
+            <!-- 底部输入框 -->
+            <div class="input-footer">
+                <div class="input-box">
+                    <textarea
+                        id="user-input"
+                        placeholder="记录运动、查询数据、出打卡图、制定计划…"
+                    ></textarea>
+                    <button class="send-btn" id="send-btn" onclick="sendMessage()">发送</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 用户ID：用 localStorage 持久化，同一浏览器保持一致(浏览器本地持久存储，关闭浏览器再打开数据还在)
+        //浏览器提供的持久化存储机制，可在同源下保存约 5MB 的键值对数据，关闭浏览器后仍保留，常用方法包括 setItem、getItem、removeItem 和 clear。
+        function getUserId() {
+            let id = localStorage.getItem('sport_user_id');
+            if (!id) {
+                id = 'sport_' + Date.now();
+                localStorage.setItem('sport_user_id', id);
+            }
+            return id;
+        }
+
+        const userId = getUserId();
+        let sseInstance = null;
+        let isSending = false;
+
+        // 渲染 markdown 表格
+        function renderTable(md) {
+            return md.replace(/(\|[^\n]+\|\n)(\|[\s:-]+\|\n)((?:\|[^\n]+\|\n?)+)/g, function (match, header, sep, body) {
+                function parseRow(row) {
+                    return row.trim().replace(/^\||\|$/g, '').split('|').map(function (c) { return c.trim(); });
+                }
+                const headers = parseRow(header);
+                const bodyRows = body.trim().split('\n').map(parseRow);
+                let table = '<table><thead><tr>';
+                headers.forEach(function (h) { table += '<th>' + h + '</th>'; });
+                table += '</tr></thead><tbody>';
+                bodyRows.forEach(function (r) {
+                    table += '<tr>';
+                    r.forEach(function (c) { table += '<td>' + c + '</td>'; });
+                    table += '</tr>';
+                });
+                table += '</tbody></table>';
+                return table;
+            });
+        }
+
+        // 简单安全的 markdown 渲染：先转义，再处理表格、标题、加粗、代码、链接、换行
+        function renderMarkdown(text) {
+            let html = text
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+            // 表格（先处理，因为里面含 | 和 -）
+            html = renderTable(html);
+            // 标题
+            html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+            html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+            html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+            // 加粗
+            html = html.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+            // 行内代码
+            html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+            // markdown 链接：图表链接转 iframe，其他转可点击链接
+            html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, function (match, text, url) {
+                if (url.indexOf('/static/chart/') !== -1) {
+                    return '<iframe src="' + url + '"></iframe>';
+                }
+                return '<a href="' + url + '" target="_blank">' + text + '</a>';
+            });
+            // 换行
+            html = html.replace(/\n/g, '<br>');
+            return html;
+        }
+
+        // 添加一条消息，返回消息元素
+        function addMessage(role, content) {
+            const wrap = document.getElementById('msg-wrap');
+            const item = document.createElement('div');
+            item.className = 'message-item ' + (role === 'user' ? 'message-user' : 'message-ai');
+
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar ' + (role === 'user' ? 'avatar-user' : 'avatar-ai');
+            avatar.textContent = role === 'user' ? '我' : 'r';
+
+            const bubbleBox = document.createElement('div');
+            bubbleBox.className = 'bubble-box';
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble ' + (role === 'user' ? 'bubble-user' : 'bubble-ai');
+
+            if (role === 'user') {
+                bubble.textContent = content;
+            } else {
+                const contentSpan = document.createElement('span');
+                contentSpan.className = 'ai-content';
+                contentSpan.innerHTML = renderMarkdown(content);
+                bubble.appendChild(contentSpan);
+                const cursor = document.createElement('span');
+                cursor.className = 'typing-cursor';
+                bubble.appendChild(cursor);
+            }
+
+            bubbleBox.appendChild(bubble);
+            item.appendChild(avatar);
+            item.appendChild(bubbleBox);
+            wrap.appendChild(item);
+            scrollToBottom();
+            return item;
+        }
+
+        function scrollToBottom() {
+            const wrap = document.getElementById('msg-wrap');
+            wrap.scrollTop = wrap.scrollHeight;
+        }
+
+        // 键盘监听：Enter 发送，Shift+Enter 换行
+        //是 JavaScript 中用于根据唯一的 id 属性快速获取 DOM 元素的最常用方法之一，它返回匹配元素的引用；若不存在则返回 null。
+        document.getElementById('user-input').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        function sendMessage() {
+            const input = document.getElementById('user-input');
+            const sendBtn = document.getElementById('send-btn');
+            const msg = input.value.trim();
+            if (!msg || isSending) return;
+
+            isSending = true;
+            sendBtn.disabled = true;
+
+            // 添加用户消息
+            addMessage('user', msg);
+            input.value = '';
+
+            // 创建 AI 消息占位
+            const aiItem = addMessage('ai', '');
+            const aiContent = aiItem.querySelector('.ai-content');
+            const aiCursor = aiItem.querySelector('.typing-cursor');
+            let aiRaw = '';
+
+            // 关闭上一次连接
+            if (sseInstance) sseInstance.close();
+
+            // 建立 SSE 连接
+            const url = '/chat?question=' + encodeURIComponent(msg) + '&user_id=' + encodeURIComponent(userId);
+            sseInstance = new EventSource(url);
+
+            sseInstance.onmessage = function (e) {
+                try {
+                    const data = JSON.parse(e.data);
+                    if (data.done) {
+                        sseInstance.close();
+                        sseInstance = null;
+                        isSending = false;
+                        sendBtn.disabled = false;
+                        if (aiCursor) aiCursor.remove();
+                    } else {
+                        // 累积纯文本，再整体渲染（保证表格、加粗跨 chunk 也能正确渲染）
+                        aiRaw += data.data;
+                        aiContent.innerHTML = renderMarkdown(aiRaw);
+                        scrollToBottom();
+                    }
+                } catch (err) {
+                    console.error('SSE解析失败', err);
+                }
+            };
+
+            sseInstance.onerror = function () {
+                sseInstance.close();
+                sseInstance = null;
+                isSending = false;
+                sendBtn.disabled = false;
+                if (aiCursor) aiCursor.remove();
+            };
+        }
+    </script>
+</body>
+</html>
